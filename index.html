@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Buscador de Precios</title>
+    <script src="https://unpkg.com/@zxing/library@latest"></script>
+    <style>
+        :root { --primary: #2563eb; --bg: #f8fafc; --text: #0f172a; --card: #ffffff; --accent: #64748b; }
+        body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 15px; -webkit-tap-highlight-color: transparent; }
+        .container { max-width: 900px; margin: auto; }
+        
+        /* Encabezado */
+        .app-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; background: var(--card); padding: 15px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border-bottom: 3px solid var(--primary); }
+        .logo { font-size: 1rem; font-weight: 900; color: #1e293b; text-transform: uppercase; letter-spacing: 0.5px; }
+        
+        .status-box { font-size: 0.7rem; display: flex; align-items: center; gap: 6px; color: #64748b; font-weight: 600; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: #fbbf24; transition: 0.3s; }
+        .btn-refresh { background: none; border: none; cursor: pointer; font-size: 1.1rem; padding: 5px; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: 0.2s; }
+        .btn-refresh:active { background: #e2e8f0; transform: rotate(180deg); }
+
+        /* Área de Búsqueda */
+        .search-area { position: sticky; top: 10px; z-index: 100; margin-bottom: 15px; display: flex; gap: 8px; }
+        #searchBox { flex-grow: 1; padding: 15px; border-radius: 12px; border: 2px solid #e2e8f0; font-size: 1.1rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); outline: none; transition: 0.2s; }
+        #searchBox:focus { border-color: var(--primary); background: white; }
+        
+        .btn-scan { background: var(--primary); color: white; border: none; padding: 0 18px; border-radius: 12px; cursor: pointer; font-size: 1.4rem; display: flex; align-items: center; justify-content: center; }
+
+        /* Escáner */
+        #scanner-container { display: none; margin-bottom: 15px; position: relative; border-radius: 15px; overflow: hidden; background: #000; line-height: 0; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.2); }
+        #video { width: 100%; max-height: 280px; object-fit: cover; }
+        .btn-close-scan { position: absolute; top: 12px; right: 12px; background: rgba(220, 38, 38, 0.9); color: white; border: none; padding: 8px 15px; border-radius: 8px; cursor: pointer; font-weight: bold; z-index: 10; font-size: 0.8rem; }
+
+        /* Cuadrícula de Resultados */
+        .results-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+        .product-card { background: var(--card); padding: 18px; border-radius: 12px; border: 1px solid #e2e8f0; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+        
+        /* Detalles del Producto */
+        .p-header { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+        .p-internal-id { background: #e2e8f0; color: #475569; font-size: 0.7rem; font-weight: 800; padding: 2px 6px; border-radius: 4px; white-space: nowrap; margin-top: 2px; }
+        .p-name { font-size: 0.95rem; font-weight: 700; color: #1e293b; text-transform: uppercase; line-height: 1.3; flex-grow: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        
+        .p-price { font-size: 1.6rem; font-weight: 900; color: #0f172a; letter-spacing: -0.5px; margin-top: 5px; }
+        
+        .p-footer { display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #f1f5f9; padding-top: 12px; margin-top: auto; }
+        .p-barcode-info { display: flex; flex-direction: column; gap: 2px; }
+        .label-small { font-size: 0.6rem; color: #94a3b8; text-transform: uppercase; font-weight: 700; }
+        .p-barcode { font-family: 'Courier New', monospace; font-size: 0.8rem; color: #64748b; background: #f1f5f9; padding: 3px 8px; border-radius: 5px; font-weight: 600; }
+        
+        .empty-state { grid-column: 1/-1; text-align: center; padding: 40px; color: #94a3b8; font-style: italic; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header class="app-header">
+        <div class="logo">BUSCADOR CLOUD</div>
+        <div class="status-box">
+            <button class="btn-refresh" onclick="fetchData()" title="Sincronizar ahora">🔄</button>
+            <div id="dot" class="dot"></div>
+            <span id="statusTxt">Conectando...</span>
+        </div>
+    </header>
+
+    <!-- Contenedor del Lector de Cámara -->
+    <div id="scanner-container">
+        <button class="btn-close-scan" onclick="stopScanner()">CERRAR X</button>
+        <video id="video"></video>
+    </div>
+
+    <!-- Buscador Manual y Botón de Cámara -->
+    <div class="search-area">
+        <input type="text" id="searchBox" placeholder="Sincronizando..." disabled>
+        <button class="btn-scan" id="startScan">📷</button>
+    </div>
+
+    <!-- Aquí se muestran los artículos -->
+    <div class="results-grid" id="mainDisplay"></div>
+</div>
+
+<script>
+    // Enlaces de Dropbox configurados para lectura directa
+    const LINKS = {
+        items: "https://dl.dropboxusercontent.com/scl/fi/b0bi4ot2c5tu2ai9vh0j2/ITEMS.TXT?rlkey=ka4w6i0eynyd604kgnbrcf6p4",
+        barras: "https://dl.dropboxusercontent.com/scl/fi/d26ahlkl6cm9vo40nl5eg/CODBARRAS.TXT?rlkey=y8ckjiumpbpph2omtlkeq0j1m",
+        iva: "https://dl.dropboxusercontent.com/scl/fi/n1s6p2wf4za5o6kfb71ar/ALICUOTASIVA.TXT?rlkey=rb2jejc9o54vrrryu0cqljpnv"
+    };
+
+    let store = { items: [], barras: {}, iva: {} };
+    const codeReader = new ZXing.BrowserMultiFormatReader();
+
+    // Función principal para descargar los datos de la nube
+    async function fetchData() {
+        const dot = document.getElementById('dot');
+        const txt = document.getElementById('statusTxt');
+        dot.style.background = "#fbbf24";
+        txt.innerText = "Sincronizando...";
+
+        try {
+            const cb = `&t=${new Date().getTime()}`; // Cache busting
+            
+            const [resI, resB, resV] = await Promise.all([
+                fetch(LINKS.items + cb),
+                fetch(LINKS.barras + cb),
+                fetch(LINKS.iva + cb)
+            ]);
+
+            if (!resI.ok || !resB.ok || !resV.ok) throw new Error("Error en la descarga");
+
+            const [txtI, txtB, txtV] = await Promise.all([
+                resI.text(), resB.text(), resV.text()
+            ]);
+
+            store = { items: [], barras: {}, iva: {} }; 
+            parse(txtI, 'items');
+            parse(txtB, 'barras');
+            parse(txtV, 'iva');
+
+            dot.style.background = "#059669";
+            txt.innerText = "Nube al día";
+            document.getElementById('searchBox').disabled = false;
+            document.getElementById('searchBox').placeholder = "Nombre, Código o Escaneo...";
+        } catch (e) {
+            dot.style.background = "#dc2626";
+            txt.innerText = "Error de Red";
+            console.error(e);
+        }
+    }
+
+    // Procesa los archivos TXT (separados por tabulación)
+    function parse(content, type) {
+        content.split(/\r?\n/).forEach(line => {
+            const p = line.split('\t').map(x => x.replace(/"/g, '').trim());
+            if (p.length < 2) return;
+            if (type === 'items') store.items.push({ id: p[0], name: p[1], price: parseFloat(p[8]) || 0, iId: p[21] });
+            else if (type === 'barras') store.barras[p[0]] = p[1];
+            else store.iva[p[0]] = p[2];
+        });
+    }
+
+    document.getElementById('searchBox').addEventListener('input', executeSearch);
+
+    // Lógica de filtrado y visualización
+    function executeSearch() {
+        const query = document.getElementById('searchBox').value.toLowerCase().trim();
+        const grid = document.getElementById('mainDisplay');
+        
+        if (query.length < 2) { 
+            grid.innerHTML = '<div class="empty-state">Ingresa al menos 2 letras para buscar...</div>'; 
+            return; 
+        }
+        
+        let filtered = store.items.filter(i => {
+            const b = store.barras[i.id] || "";
+            return i.name.toLowerCase().includes(query) || i.id.toLowerCase().includes(query) || b.includes(query);
+        });
+
+        filtered.sort((a, b) => a.name.localeCompare(b.name));
+        
+        if (filtered.length === 0) {
+            grid.innerHTML = '<div class="empty-state">No se encontraron artículos.</div>';
+            return;
+        }
+
+        grid.innerHTML = filtered.slice(0, 40).map(item => {
+            const tasaIva = parseFloat(store.iva[item.iId]) || 0;
+            const finalPrice = item.price * (1 + (tasaIva / 100));
+            const barcode = store.barras[item.id] || "SIN EAN";
+            
+            return `
+                <div class="product-card">
+                    <div class="p-header">
+                        <span class="p-internal-id">${item.id}</span>
+                        <div class="p-name">${item.name}</div>
+                    </div>
+                    
+                    <div class="p-footer">
+                        <div class="p-barcode-info">
+                            <span class="label-small">EAN / Barras</span>
+                            <div class="p-barcode">${barcode}</div>
+                        </div>
+                        <div class="p-price">$${finalPrice.toLocaleString('es-AR', {minimumFractionDigits:2, maximumFractionDigits:2})}</div>
+                    </div>
+                </div>`;
+        }).join('');
+    }
+
+    // Lógica del Escáner de Cámara
+    document.getElementById('startScan').addEventListener('click', () => {
+        const sc = document.getElementById('scanner-container');
+        sc.style.display = 'block';
+        codeReader.decodeFromVideoDevice(null, 'video', (result) => {
+            if (result) {
+                document.getElementById('searchBox').value = result.text;
+                executeSearch();
+                stopScanner();
+                if (navigator.vibrate) navigator.vibrate(100);
+            }
+        });
+    });
+
+    function stopScanner() {
+        codeReader.reset();
+        document.getElementById('scanner-container').style.display = 'none';
+    }
+
+    // Inicio automático
+    fetchData();
+</script>
+</body>
+</html>
