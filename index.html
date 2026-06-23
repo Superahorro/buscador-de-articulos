@@ -3,33 +3,75 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Buscador de Precios</title>
+    <title>Buscador Super Ahorro</title>
     <script src="https://unpkg.com/@zxing/library@latest"></script>
     <style>
-        :root { --primary: #2563eb; --bg: #f8fafc; --text: #0f172a; --card: #ffffff; --accent: #64748b; }
-        body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 15px; -webkit-tap-highlight-color: transparent; }
+        :root { 
+            --primary: #2563eb; 
+            --primary-hover: #1d4ed8;
+            --bg: #f8fafc; 
+            --text: #0f172a; 
+            --card: #ffffff; 
+            --accent: #64748b; 
+            --success: #059669;
+            --warning: #d97706;
+            --danger: #dc2626;
+        }
+        body { 
+            font-family: 'Inter', system-ui, -apple-system, sans-serif; 
+            background: var(--bg); 
+            color: var(--text); 
+            margin: 0; 
+            padding: 15px; 
+            -webkit-tap-highlight-color: transparent; 
+        }
         .container { max-width: 900px; margin: auto; }
         
         /* Encabezado */
-        .app-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; background: var(--card); padding: 15px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border-bottom: 3px solid var(--primary); }
+        .app-header { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            margin-bottom: 15px; 
+            background: var(--card); 
+            padding: 15px; 
+            border-radius: 12px; 
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1); 
+            border-bottom: 3px solid var(--primary); 
+        }
         .logo { font-size: 1rem; font-weight: 900; color: #1e293b; text-transform: uppercase; letter-spacing: 0.5px; }
         
-        .status-box { font-size: 0.7rem; display: flex; align-items: center; gap: 6px; color: #64748b; font-weight: 600; }
-        .dot { width: 8px; height: 8px; border-radius: 50%; background: #fbbf24; transition: 0.3s; }
-        .btn-refresh { background: none; border: none; cursor: pointer; font-size: 1.1rem; padding: 5px; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: 0.2s; }
-        .btn-refresh:active { background: #e2e8f0; transform: rotate(180deg); }
+        .header-actions { display: flex; align-items: center; gap: 10px; }
+        .status-box { font-size: 0.75rem; display: flex; align-items: center; gap: 6px; color: #64748b; font-weight: 600; }
+        .dot { width: 10px; height: 10px; border-radius: 50%; background: #fbbf24; transition: 0.3s; }
+        
+        .btn-icon { 
+            background: none; 
+            border: none; 
+            cursor: pointer; 
+            font-size: 1.2rem; 
+            padding: 8px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            border-radius: 50%; 
+            transition: 0.2s; 
+        }
+        .btn-icon:hover { background: #f1f5f9; }
+        .btn-icon:active { background: #e2e8f0; }
 
         /* Área de Búsqueda */
         .search-area { position: sticky; top: 10px; z-index: 100; margin-bottom: 15px; display: flex; gap: 8px; }
         #searchBox { flex-grow: 1; padding: 15px; border-radius: 12px; border: 2px solid #e2e8f0; font-size: 1.1rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); outline: none; transition: 0.2s; }
         #searchBox:focus { border-color: var(--primary); background: white; }
         
-        .btn-scan { background: var(--primary); color: white; border: none; padding: 0 18px; border-radius: 12px; cursor: pointer; font-size: 1.4rem; display: flex; align-items: center; justify-content: center; }
+        .btn-scan { background: var(--primary); color: white; border: none; padding: 0 18px; border-radius: 12px; cursor: pointer; font-size: 1.4rem; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
+        .btn-scan:hover { background: var(--primary-hover); }
 
         /* Escáner */
         #scanner-container { display: none; margin-bottom: 15px; position: relative; border-radius: 15px; overflow: hidden; background: #000; line-height: 0; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.2); }
         #video { width: 100%; max-height: 280px; object-fit: cover; }
-        .btn-close-scan { position: absolute; top: 12px; right: 12px; background: rgba(220, 38, 38, 0.9); color: white; border: none; padding: 8px 15px; border-radius: 8px; cursor: pointer; font-weight: bold; z-index: 10; font-size: 0.8rem; }
+        .btn-close-scan { position: absolute; top: 12px; right: 12px; background: var(--danger); color: white; border: none; padding: 8px 15px; border-radius: 8px; cursor: pointer; font-weight: bold; z-index: 10; font-size: 0.8rem; }
 
         /* Cuadrícula de Resultados */
         .results-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
@@ -54,11 +96,13 @@
 
 <div class="container">
     <header class="app-header">
-        <div class="logo">BUSCADOR CLOUD</div>
-        <div class="status-box">
-            <button class="btn-refresh" onclick="fetchData()" title="Sincronizar ahora">🔄</button>
-            <div id="dot" class="dot"></div>
-            <span id="statusTxt">Conectando...</span>
+        <div class="logo">BUSCADOR SUPER AHORRO</div>
+        <div class="header-actions">
+            <div class="status-box">
+                <div id="dot" class="dot"></div>
+                <span id="statusTxt">Conectando...</span>
+            </div>
+            <button class="btn-icon" onclick="fetchData()" title="Sincronizar ahora">🔄</button>
         </div>
     </header>
 
@@ -79,39 +123,65 @@
 </div>
 
 <script>
-    // Enlaces de Dropbox configurados para lectura directa
-    const LINKS = {
-        items: "https://dl.dropboxusercontent.com/scl/fi/b0bi4ot2c5tu2ai9vh0j2/ITEMS.TXT?rlkey=ka4w6i0eynyd604kgnbrcf6p4",
-        barras: "https://dl.dropboxusercontent.com/scl/fi/d26ahlkl6cm9vo40nl5eg/CODBARRAS.TXT?rlkey=y8ckjiumpbpph2omtlkeq0j1m",
-        iva: "https://dl.dropboxusercontent.com/scl/fi/n1s6p2wf4za5o6kfb71ar/ALICUOTASIVA.TXT?rlkey=rb2jejc9o54vrrryu0cqljpnv"
+    // Enlaces de Dropbox integrados directamente
+    const DEFAULT_LINKS = {
+        items: "https://www.dropbox.com/scl/fi/7lu0nd1v7sxrnn88k4aud/ITEMS.TXT?rlkey=bubqjkuk52zq2cc3yqhxe7zbp&st=gzp0u1li&dl=0",
+        barras: "https://www.dropbox.com/scl/fi/3b86uf5a8rv39on89gqk2/CODBARRAS.TXT?rlkey=f5r73oaqzlcoqpr6sleefk325&st=4mgoura6&dl=0",
+        iva: "https://www.dropbox.com/scl/fi/n1s6p2wf4za5o6kfb71ar/ALICUOTASIVA.TXT?rlkey=rb2jejc9o54vrrryu0cqljpnv&st=4jph17b3&dl=0"
     };
 
     let store = { items: [], barras: {}, iva: {} };
     const codeReader = new ZXing.BrowserMultiFormatReader();
 
-    // Función principal para descargar los datos de la nube
+    function cleanUrl(url) {
+        let cleaned = url.trim();
+        
+        // Convertir enlaces compartidos normales de dropbox.com a dl.dropboxusercontent.com para descarga directa
+        if (cleaned.includes('www.dropbox.com')) {
+            cleaned = cleaned.replace('www.dropbox.com', 'dl.dropboxusercontent.com');
+        }
+        
+        // Quitar el parámetro dl=0 si estuviera presente al final para evitar conflictos
+        cleaned = cleaned.replace('dl=0', '');
+        
+        // Asegurar que forzamos la descarga raw del archivo txt en crudo
+        if (!cleaned.includes('raw=1')) {
+            cleaned += (cleaned.includes('?') ? '&' : '?') + 'raw=1';
+        }
+        return cleaned;
+    }
+
+    // Descargar datos silenciosamente
     async function fetchData() {
         const dot = document.getElementById('dot');
         const txt = document.getElementById('statusTxt');
+        
         dot.style.background = "#fbbf24";
         txt.innerText = "Sincronizando...";
 
         try {
-            const cb = `&t=${new Date().getTime()}`; // Cache busting
+            const cb = `&t=${new Date().getTime()}`; // Evitar caché
             
+            let urlI = cleanUrl(DEFAULT_LINKS.items) + cb;
+            let urlB = cleanUrl(DEFAULT_LINKS.barras) + cb;
+            let urlV = cleanUrl(DEFAULT_LINKS.iva) + cb;
+
             const [resI, resB, resV] = await Promise.all([
-                fetch(LINKS.items + cb),
-                fetch(LINKS.barras + cb),
-                fetch(LINKS.iva + cb)
+                fetch(urlI).catch(e => { throw new Error(`Fallo en ITEMS`) }),
+                fetch(urlB).catch(e => { throw new Error(`Fallo en BARRAS`) }),
+                fetch(urlV).catch(e => { throw new Error(`Fallo en IVA`) })
             ]);
 
-            if (!resI.ok || !resB.ok || !resV.ok) throw new Error("Error en la descarga");
+            if (!resI.ok || !resB.ok || !resV.ok) {
+                throw new Error("Respuesta de red no exitosa");
+            }
 
             const [txtI, txtB, txtV] = await Promise.all([
                 resI.text(), resB.text(), resV.text()
             ]);
 
             store = { items: [], barras: {}, iva: {} }; 
+            
             parse(txtI, 'items');
             parse(txtB, 'barras');
             parse(txtV, 'iva');
@@ -120,27 +190,33 @@
             txt.innerText = "Nube al día";
             document.getElementById('searchBox').disabled = false;
             document.getElementById('searchBox').placeholder = "Nombre, Código o Escaneo...";
+
         } catch (e) {
             dot.style.background = "#dc2626";
             txt.innerText = "Error de Red";
-            console.error(e);
+            console.error("Error al sincronizar datos:", e);
         }
     }
 
-    // Procesa los archivos TXT (separados por tabulación)
     function parse(content, type) {
-        content.split(/\r?\n/).forEach(line => {
+        const lines = content.split(/\r?\n/);
+        
+        lines.forEach(line => {
             const p = line.split('\t').map(x => x.replace(/"/g, '').trim());
             if (p.length < 2) return;
-            if (type === 'items') store.items.push({ id: p[0], name: p[1], price: parseFloat(p[8]) || 0, iId: p[21] });
-            else if (type === 'barras') store.barras[p[0]] = p[1];
-            else store.iva[p[0]] = p[2];
+            
+            if (type === 'items') {
+                store.items.push({ id: p[0], name: p[1], price: parseFloat(p[8]) || 0, iId: p[21] });
+            } else if (type === 'barras') {
+                store.barras[p[0]] = p[1];
+            } else if (type === 'iva') {
+                store.iva[p[0]] = p[2];
+            }
         });
     }
 
     document.getElementById('searchBox').addEventListener('input', executeSearch);
 
-    // Lógica de filtrado y visualización
     function executeSearch() {
         const query = document.getElementById('searchBox').value.toLowerCase().trim();
         const grid = document.getElementById('mainDisplay');
@@ -185,7 +261,6 @@
         }).join('');
     }
 
-    // Lógica del Escáner de Cámara
     document.getElementById('startScan').addEventListener('click', () => {
         const sc = document.getElementById('scanner-container');
         sc.style.display = 'block';
@@ -204,7 +279,7 @@
         document.getElementById('scanner-container').style.display = 'none';
     }
 
-    // Inicio automático
+    // Carga directa inicial
     fetchData();
 </script>
 </body>
